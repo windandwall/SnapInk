@@ -349,12 +349,32 @@ partial class Editor:Window {
  }
  static string Store(BitmapSource bmp,string dir){
   Directory.CreateDirectory(dir);
-  string name="拾帧_"+DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss_fff");
-  string file=Path.Combine(dir,name+".png");
-  for(int n=1;File.Exists(file);n++)file=Path.Combine(dir,name+"_"+n+".png");
+  string name=Path.GetFileName(Path.GetFullPath(dir).TrimEnd('\\','/'));
+  if(String.IsNullOrEmpty(name))name="拾帧";
+  // Leave space for the separator, a 19-digit number and the extension.
+  if(name.Length>231)name=name.Substring(0,Char.IsHighSurrogate(name[230])?230:231);
+  string prefix=name+"_";
+  long highest=0;
+  foreach(string path in Directory.EnumerateFiles(dir,"*.png")){
+   string stem=Path.GetFileNameWithoutExtension(path);
+   if(!stem.StartsWith(prefix,StringComparison.OrdinalIgnoreCase)||
+      !String.Equals(Path.GetExtension(path),".png",StringComparison.OrdinalIgnoreCase))continue;
+   long number;
+   if(long.TryParse(stem.Substring(prefix.Length),NumberStyles.None,CultureInfo.InvariantCulture,out number))
+    highest=Math.Max(highest,number);
+  }
   string tmp=Path.Combine(dir,".snapink-"+Guid.NewGuid().ToString("N")+".tmp");
-  try{App.WritePng(bmp,tmp);File.Move(tmp,file);}finally{if(File.Exists(tmp))File.Delete(tmp);}
-  return file;
+  try{
+   App.WritePng(bmp,tmp);
+   while(true){
+    highest=checked(highest+1);
+    string file=Path.Combine(dir,prefix+highest.ToString("D3",CultureInfo.InvariantCulture)+".png");
+    // Another process can claim the number between enumeration and the move.
+    if(Directory.Exists(file))continue;
+    try{File.Move(tmp,file);return file;}
+    catch(IOException){if(!File.Exists(file)&&!Directory.Exists(file))throw;}
+   }
+  }finally{if(File.Exists(tmp))File.Delete(tmp);}
  }
  void Save(){
   if(region.IsEmpty||saving||drag!=0)return;saving=true;
