@@ -1,0 +1,14 @@
+*.exe
+*.ico
+*.pdb
+*.tmp
+settings.ini
+settings.ini.new
+error.log
+NamingTest-*/
+.vs/
+bin/
+obj/
+source/*.png
+Thumbs.db
+Desktop.ini
